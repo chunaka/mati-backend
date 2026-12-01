@@ -21,7 +21,9 @@ export const METODOS_PAGO = ['tarjeta', 'pse', 'nequi'] as const;
 export type MetodoPago = (typeof METODOS_PAGO)[number];
 
 export const soloDigitos = (s: unknown): string =>
-  typeof s === 'string' || typeof s === 'number' ? String(s).replace(/\D/g, '') : '';
+  typeof s === 'string' || typeof s === 'number'
+    ? String(s).replace(/\D/g, '')
+    : '';
 
 /** Algoritmo de Luhn: el dígito de control de las tarjetas reales. */
 export function luhnValido(numero: unknown): boolean {
