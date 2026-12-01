@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma.service.js';
 import bcrypt from 'bcryptjs';
+import { coincideScrypt, esHashLegado } from './hash-legado.js';
 
 const incluirMaterasLogin = {
   materas: {
@@ -82,7 +83,19 @@ export class AuthService {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
 
-    const valida = await bcrypt.compare(contrasena, usuario.contrasenaHash);
+    let valida: boolean;
+    if (esHashLegado(usuario.contrasenaHash)) {
+      // Cuenta importada del JSON: se verifica con scrypt y, si coincide, se vuelve a cifrar con bcrypt (RF-9.2).
+      valida = coincideScrypt(contrasena, usuario.contrasenaHash);
+      if (valida) {
+        await this.prisma.usuario.update({
+          where: { id: usuario.id },
+          data: { contrasenaHash: await bcrypt.hash(contrasena, 10) },
+        });
+      }
+    } else {
+      valida = await bcrypt.compare(contrasena, usuario.contrasenaHash);
+    }
     if (!valida) {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
