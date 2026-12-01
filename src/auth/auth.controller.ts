@@ -2,6 +2,7 @@ import { Controller, Post, Body, Get, Param, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { JwtGuard } from './jwt.guard.js';
 import { UsuarioActual } from './usuario.decorator.js';
+import { LoginDto, RegistroDto } from './dto.js';
 import type { UsuarioSesion } from './usuario-sesion.js';
 
 @Controller('auth')
@@ -9,9 +10,7 @@ export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Post('registro')
-  async registrar(
-    @Body() body: { nombre: string; correo: string; contrasena: string },
-  ) {
+  async registrar(@Body() body: RegistroDto) {
     return this.authService.registrar(
       body.nombre,
       body.correo,
@@ -20,7 +19,7 @@ export class AuthController {
   }
 
   @Post('login')
-  async login(@Body() body: { correo: string; contrasena: string }) {
+  async login(@Body() body: LoginDto) {
     return this.authService.login(body.correo, body.contrasena);
   }
 
