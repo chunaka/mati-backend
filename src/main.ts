@@ -15,4 +15,4 @@ async function bootstrap() {
   console.log(`🚀 NestJS Backend corriendo en http://localhost:${port}/api`);
 }
 
-bootstrap();
+void bootstrap();
