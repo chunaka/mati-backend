@@ -1,6 +1,6 @@
 # Spec 03 · Tareas — Pedidos transaccionales
 
-Estado: **BORRADOR, pendiente de aprobación**. Cada tarea indica qué requisito cubre (RF/RNF) y cómo se verifica.
+Estado: **APROBADO (2026-12-01)**.
 
 ## Plan de ejecución multiagente
 - **Director (Opus):** revisa cada fase, integra el trabajo y valida contra los criterios de aceptación.
@@ -23,8 +23,11 @@ Estado: **BORRADOR, pendiente de aprobación**. Cada tarea indica qué requisito
   - `estados.ts`, `pago-simulado.ts` y `PedidosService.crear/transicionar` con `$transaction`. Endpoints de cliente y de admin.
   - *Verifica:* tests de la máquina de estados (todas las transiciones válidas e inválidas), de stock insuficiente (409 sin cambios), del pago rechazado (CANCELADO y stock devuelto) y de los totales calculados en el servidor.
 - [ ] **B5 Notificaciones** (RF-6)
-  - Módulo y endpoints. Creación dentro de las transacciones. Correo opcional (según P1).
+  - Módulo y endpoints. Creación dentro de las transacciones. Correo con nodemailer si existe `SMTP_HOST`; si no, se registra en el log.
   - *Verifica:* un test comprueba que el cambio de estado crea la notificación del dueño.
+- [ ] **B7 Importar cuentas del JSON** (RF-9)
+  - Script `importar:json` y login con hash scrypt legado que se vuelve a cifrar con bcrypt.
+  - *Verifica:* un test de login con hash scrypt; el script se corre dos veces sin duplicar datos.
 - [ ] **B6 Despliegue**
   - Dockerfile con `migrate deploy`. README con las variables nuevas.
 

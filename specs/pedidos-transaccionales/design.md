@@ -1,6 +1,6 @@
 # Spec 02 · Diseño — Pedidos transaccionales
 
-Estado: **BORRADOR, pendiente de aprobación**.
+Estado: **APROBADO (2026-12-01)**.
 
 ## 1. Arquitectura
 
@@ -88,6 +88,8 @@ model Notificacion {
 
 Se crea la migración inicial `prisma migrate dev --name pedidos` (hasta hoy no había carpeta `migrations`). El seed pasa de `deleteMany` total a `upsert` de productos, admin y demos.
 
+**Importación (RF-9):** `prisma/importar-json.js` lee el JSON del front y hace `upsert` de los usuarios (conserva el `id`; guarda el hash como `scrypt:<sal>:<hash>`) y de los pedidos. `AuthService.login` reconoce el prefijo `scrypt:`, verifica con `crypto.scryptSync` y vuelve a cifrar con bcrypt.
+
 ## 3. Backend (NestJS) — módulos nuevos
 
 ```
@@ -114,7 +116,7 @@ src/
   2. ejecuta el `update` condicionado al estado actual (`where:{id, estado: desde}`) para evitar carreras;
   3. escribe el historial y la notificación;
   4. si el pedido se cancela, devuelve el stock.
-- **Notificaciones por correo (si P1 = sí)**: `NotificacionesService.crear()` persiste la notificación y, después del commit, llama a `enviarCorreo()` con nodemailer si existe `SMTP_HOST`. Si no existe, escribe en el log. Si el correo falla, el pedido no se revierte.
+- **Notificaciones por correo (RF-6.4)**: `NotificacionesService.crear()` persiste la notificación y, después del commit, llama a `enviarCorreo()` con nodemailer si existe `SMTP_HOST`. Si no existe, escribe en el log. Si el correo falla, el pedido no se revierte.
 
 ### Endpoints (todos bajo `/api`)
 

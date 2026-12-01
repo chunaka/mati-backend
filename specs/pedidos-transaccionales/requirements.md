@@ -1,6 +1,6 @@
 # Spec 01 · Requisitos — Pedidos transaccionales
 
-Estado: **BORRADOR, pendiente de aprobación**. No se implementa nada hasta el visto bueno.
+Estado: **APROBADO (2026-12-01)**.
 
 ## 1. Diagnóstico (estado actual)
 
@@ -87,7 +87,7 @@ CREADO ──pago aprobado──▶ CONFIRMADO ──admin──▶ EN_DESPACHO 
 - RF-6.1 Cada cambio de estado crea una `Notificacion` para el cliente dueño del pedido, en la misma transacción.
 - RF-6.2 Cada pedido nuevo confirmado crea una notificación para los administradores.
 - RF-6.3 La barra de navegación muestra una campana con el contador de notificaciones no leídas. `/notificaciones` las lista y permite marcarlas como leídas.
-- RF-6.4 *(Ver pregunta abierta P1)* Además, se envía un correo si hay SMTP configurado.
+- RF-6.4 Cada notificación también se envía por correo (nodemailer) si existen las variables `SMTP_*`. Si no existen, se registra en el log. Si el envío falla, no se revierte nada.
 
 ### RF-7 Panel de operación (administrador)
 - RF-7.1 `/admin/pedidos` muestra:
@@ -116,8 +116,13 @@ CREADO ──pago aprobado──▶ CONFIRMADO ──admin──▶ EN_DESPACHO 
   3. el cliente confirma la recepción;
   4. se ven las notificaciones de ambos lados.
 
-## 6. Preguntas abiertas (necesito tu decisión)
-- **P1 Correo:** ¿notificaciones solo dentro de la app, o también correo real con SMTP (por ejemplo, Gmail con contraseña de aplicación)? Propuesta: dentro de la app es obligatorio; el correo es opcional y solo se activa si existen las variables `SMTP_*`; si no existen, se registra en el log.
-- **P2 Rol:** ¿basta con un solo rol `ADMIN` (que también hace de operador) o necesitan `OPERADOR` y `ADMIN` separados? Propuesta: un solo `ADMIN`, para no sobrecargar.
-- **P3 Datos actuales:** al pasar a PostgreSQL, las cuentas reales del JSON se pierden (las demo se recrean). Las plantas siguen en el JSON, asociadas al nuevo id de usuario. ¿Aceptable?
-- **P4 Validación:** ¿Zod (una sola dependencia, compartible) o class-validator (el estándar de Nest)? Propuesta: `class-validator` + `class-transformer`, que es lo que la profesora reconocerá como el estándar de NestJS.
+### RF-9 Conservación de cuentas existentes
+- RF-9.1 Un script `npm run importar:json -- <ruta a usuarios.json>` copia a PostgreSQL los usuarios y pedidos del JSON del front. Conserva el mismo `id` de usuario, de modo que las plantas siguen asociadas a su dueño.
+- RF-9.2 Las contraseñas se importan con su hash scrypt original (prefijo `scrypt:`). Al primer login exitoso se vuelven a cifrar con bcrypt. Nadie tiene que cambiar su contraseña.
+- RF-9.3 Los pedidos antiguos se mapean así: `pagado` pasa a `CONFIRMADO` y `rechazado`/`cancelado` pasan a `CANCELADO`, con su historial. El script es idempotente (upsert) y no descuenta stock.
+
+## 6. Decisiones (2026-12-01)
+- **P1 Correo:** dentro de la app (obligatorio) y por correo con SMTP opcional (RF-6.4).
+- **P2 Rol:** un solo rol `ADMIN`, que también opera.
+- **P3 Datos actuales:** se conservan mediante la importación (RF-9).
+- **P4 Validación:** `class-validator` + `class-transformer` con `ValidationPipe`, el estándar de NestJS.
