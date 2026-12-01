@@ -172,7 +172,7 @@ export class PedidosService {
               usuarioId: a.id,
               pedidoId: final.id,
               titulo: `Nuevo pedido ${final.codigo}`,
-              mensaje: `${final.nombre} compró por $${final.total}. Está listo para despachar.`,
+              mensaje: `${final.nombre} compró por $${final.total.toLocaleString('es-CO')}. Está listo para despachar.`,
             }),
           );
         }
