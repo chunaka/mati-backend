@@ -7,17 +7,33 @@ generator client {
   provider = "prisma-client-js"
 }
 
+enum Rol {
+  CLIENTE
+  ADMIN
+}
+
+enum EstadoPedido {
+  CREADO
+  CONFIRMADO
+  EN_DESPACHO
+  ENTREGADO
+  CANCELADO
+}
+
 model Usuario {
   id             String    @id @default(uuid())
   nombre         String
   correo         String    @unique
   contrasenaHash String
-  rol            String    @default("usuario")
+  rol            Rol       @default(CLIENTE)
+  perfilDemo     String?
   esDemo         Boolean   @default(false)
   tipoDemo       String?
   creadoEn       DateTime  @default(now())
   actualizadoEn  DateTime  @updatedAt
   materas        Matera[]
+  pedidos        Pedido[]
+  notificaciones Notificacion[]
 
   @@map("usuarios")
 }
@@ -71,4 +87,90 @@ model Alerta {
 
   @@index([materaId, activa])
   @@map("alertas")
+}
+
+// Catálogo de la tienda. stock null = ilimitado. Precios en COP enteros.
+model Producto {
+  id             String  @id
+  nombre         String
+  precio         Int
+  precioPreventa Int?
+  stock          Int?
+  activo         Boolean @default(true)
+
+  @@map("productos")
+}
+
+model Pedido {
+  id              String            @id @default(uuid())
+  codigo          String            @unique
+  usuarioId       String
+  usuario         Usuario           @relation(fields: [usuarioId], references: [id])
+  estado          EstadoPedido      @default(CREADO)
+  subtotal        Int
+  envio           Int
+  total           Int
+  nombre          String
+  documento       String
+  correo          String
+  celular         String
+  departamento    String
+  ciudad          String
+  direccion       String
+  notas           String?
+  metodoPago      String
+  referenciaPago  String?
+  ultimos4        String?
+  transportadora  String?
+  guia            String?
+  creadoEn        DateTime          @default(now())
+  actualizadoEn   DateTime          @updatedAt
+  items           ItemPedido[]
+  historial       HistorialPedido[]
+
+  @@index([estado, creadoEn])
+  @@index([usuarioId, creadoEn])
+  @@map("pedidos")
+}
+
+// Precio congelado al momento de comprar.
+model ItemPedido {
+  id             String @id @default(uuid())
+  pedidoId       String
+  pedido         Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  productoId     String
+  nombre         String
+  precioUnitario Int
+  cantidad       Int
+
+  @@map("items_pedido")
+}
+
+model HistorialPedido {
+  id       String        @id @default(uuid())
+  pedidoId String
+  pedido   Pedido        @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  desde    EstadoPedido?
+  hacia    EstadoPedido
+  actorId  String?
+  actorRol String // 'SISTEMA' | 'CLIENTE' | 'ADMIN'
+  nota     String?
+  creadoEn DateTime      @default(now())
+
+  @@index([pedidoId, creadoEn])
+  @@map("historial_pedido")
+}
+
+model Notificacion {
+  id        String   @id @default(uuid())
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  pedidoId  String?
+  titulo    String
+  mensaje   String
+  leida     Boolean  @default(false)
+  creadoEn  DateTime @default(now())
+
+  @@index([usuarioId, leida])
+  @@map("notificaciones")
 }

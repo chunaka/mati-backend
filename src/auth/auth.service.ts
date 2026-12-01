@@ -25,7 +25,6 @@ export class AuthService {
         nombre: nombre.trim(),
         correo: email,
         contrasenaHash,
-        rol: 'usuario',
       },
     });
 
@@ -64,6 +63,7 @@ export class AuthService {
         nombre: usuario.nombre,
         correo: usuario.correo,
         rol: usuario.rol,
+        perfilDemo: usuario.perfilDemo,
         esDemo: usuario.esDemo,
         tipoDemo: usuario.tipoDemo,
         materas: usuario.materas,
@@ -96,6 +96,7 @@ export class AuthService {
         nombre: usuario.nombre,
         correo: usuario.correo,
         rol: usuario.rol,
+        perfilDemo: usuario.perfilDemo,
         esDemo: usuario.esDemo,
         tipoDemo: usuario.tipoDemo,
         materas: usuario.materas,
