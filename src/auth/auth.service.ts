@@ -1,7 +1,22 @@
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma.service.js';
 import bcrypt from 'bcryptjs';
+import { coincideScrypt, esHashLegado } from './hash-legado.js';
+
+const incluirMaterasLogin = {
+  materas: {
+    include: {
+      alertas: { where: { activa: true } },
+      mediciones: { orderBy: { creadoEn: 'desc' as const }, take: 24 },
+    },
+  },
+};
 
 @Injectable()
 export class AuthService {
@@ -10,113 +25,111 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
+  /** Firma el JWT con sub, email y rol, y arma la respuesta de sesión. */
+  private sesion(usuario: {
+    id: string;
+    nombre: string;
+    correo: string;
+    rol: 'CLIENTE' | 'ADMIN';
+    perfilDemo: string | null;
+    esDemo: boolean;
+    tipoDemo: string | null;
+    materas?: unknown[];
+  }) {
+    const token = this.jwtService.sign({
+      sub: usuario.id,
+      email: usuario.correo,
+      rol: usuario.rol,
+    });
+    return {
+      token,
+      usuario: {
+        id: usuario.id,
+        nombre: usuario.nombre,
+        correo: usuario.correo,
+        rol: usuario.rol,
+        perfilDemo: usuario.perfilDemo,
+        esDemo: usuario.esDemo,
+        tipoDemo: usuario.tipoDemo,
+        materas: usuario.materas ?? [],
+      },
+    };
+  }
+
   async registrar(nombre: string, correo: string, contrasena: string) {
     const email = correo.trim().toLowerCase();
-    const existe = await this.prisma.usuario.findUnique({ where: { correo: email } });
+    const existe = await this.prisma.usuario.findUnique({
+      where: { correo: email },
+    });
     if (existe) {
-      throw new BadRequestException('Ya existe una cuenta con este correo.');
+      throw new ConflictException('Ya existe una cuenta con este correo.');
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const contrasenaHash = await bcrypt.hash(contrasena, salt);
-
+    const contrasenaHash = await bcrypt.hash(contrasena, 10);
     const usuario = await this.prisma.usuario.create({
-      data: {
-        nombre: nombre.trim(),
-        correo: email,
-        contrasenaHash,
-        rol: 'usuario',
-      },
+      data: { nombre: nombre.trim(), correo: email, contrasenaHash },
     });
-
-    const token = this.jwtService.sign({ sub: usuario.id, email: usuario.correo });
-    return { token, usuario: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo } };
+    return this.sesion(usuario);
   }
 
   async login(correo: string, contrasena: string) {
     const email = correo.trim().toLowerCase();
     const usuario = await this.prisma.usuario.findUnique({
       where: { correo: email },
-      include: {
-        materas: {
-          include: {
-            alertas: { where: { activa: true } },
-            mediciones: { orderBy: { creadoEn: 'desc' }, take: 1 },
-          },
-        },
-      },
+      include: incluirMaterasLogin,
     });
 
     if (!usuario) {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
 
-    const valida = await bcrypt.compare(contrasena, usuario.contrasenaHash);
+    let valida: boolean;
+    if (esHashLegado(usuario.contrasenaHash)) {
+      // Cuenta importada del JSON: se verifica con scrypt y, si coincide, se vuelve a cifrar con bcrypt (RF-9.2).
+      valida = coincideScrypt(contrasena, usuario.contrasenaHash);
+      if (valida) {
+        await this.prisma.usuario.update({
+          where: { id: usuario.id },
+          data: { contrasenaHash: await bcrypt.hash(contrasena, 10) },
+        });
+      }
+    } else {
+      valida = await bcrypt.compare(contrasena, usuario.contrasenaHash);
+    }
     if (!valida) {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
 
-    const token = this.jwtService.sign({ sub: usuario.id, email: usuario.correo });
-    return {
-      token,
-      usuario: {
-        id: usuario.id,
-        nombre: usuario.nombre,
-        correo: usuario.correo,
-        rol: usuario.rol,
-        esDemo: usuario.esDemo,
-        tipoDemo: usuario.tipoDemo,
-        materas: usuario.materas,
-      },
-    };
+    return this.sesion(usuario);
   }
 
   async loginDemo(tipo: string = 'viajero') {
-    const usuario = await this.prisma.usuario.findFirst({
-      where: { tipoDemo: tipo, esDemo: true },
-      include: {
-        materas: {
-          include: {
-            alertas: { where: { activa: true } },
-            mediciones: { orderBy: { creadoEn: 'desc' }, take: 24 },
-          },
-        },
-      },
-    });
+    const usuario =
+      tipo === 'admin'
+        ? await this.prisma.usuario.findFirst({
+            where: { rol: 'ADMIN' },
+            include: incluirMaterasLogin,
+          })
+        : await this.prisma.usuario.findFirst({
+            where: { tipoDemo: tipo, esDemo: true },
+            include: incluirMaterasLogin,
+          });
 
     if (!usuario) {
-      throw new BadRequestException(`No se encontró cuenta demo para el tipo [${tipo}]`);
+      throw new BadRequestException(
+        `No se encontró cuenta demo para el tipo [${tipo}]`,
+      );
     }
-
-    const token = this.jwtService.sign({ sub: usuario.id, email: usuario.correo });
-    return {
-      token,
-      usuario: {
-        id: usuario.id,
-        nombre: usuario.nombre,
-        correo: usuario.correo,
-        rol: usuario.rol,
-        esDemo: usuario.esDemo,
-        tipoDemo: usuario.tipoDemo,
-        materas: usuario.materas,
-      },
-    };
+    return this.sesion(usuario);
   }
 
   async perfil(usuarioId: string) {
     const usuario = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
-      include: {
-        materas: {
-          include: {
-            alertas: { where: { activa: true } },
-            mediciones: { orderBy: { creadoEn: 'desc' }, take: 24 },
-          },
-        },
-      },
+      include: incluirMaterasLogin,
     });
-    if (!usuario) throw new UnauthorizedException();
-    const { contrasenaHash, ...publico } = usuario;
+    if (!usuario) throw new UnauthorizedException('La cuenta ya no existe.');
+    const { contrasenaHash: _omitida, ...publico } = usuario;
     return publico;
   }
 }

@@ -31,6 +31,49 @@
 $ npm install
 ```
 
+## Pedidos transaccionales (Mati)
+
+API en `/api`: auth con roles (CLIENTE/ADMIN), productos con stock, pedidos con máquina de estados
+(CREADO, CONFIRMADO, EN_DESPACHO, ENTREGADO, CANCELADO), historial y notificaciones. Spec en `specs/pedidos-transaccionales/`.
+
+### Variables de entorno
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `DATABASE_URL` | sí | PostgreSQL, p. ej. `postgresql://usuario:clave@localhost:5432/mati_db` |
+| `JWT_SECRET` | sí | Firma del JWT. Sin ella la app no arranca. |
+| `PORT` | no | Por defecto 3001 |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | no | Si hay `SMTP_HOST`, cada notificación también sale por correo; si no, se registra en el log. |
+
+### Correr en local
+
+```bash
+npm install
+# con DATABASE_URL y JWT_SECRET definidos (en .env, que está en .gitignore, o en el entorno)
+npx prisma migrate deploy      # o `npx prisma migrate dev` en desarrollo
+npm run db:seed                # idempotente: productos, admin y cuentas demo; no borra datos
+npm run start:dev
+```
+
+- Administrador demo: `admin@mati.co` / `admin1234`, o `POST /api/auth/demo/admin`.
+- Cuentas demo de clientes: `viajero`, `familia`, `botanica`, `negocio`, `visitante` (`POST /api/auth/demo/:tipo`).
+- Tarjeta de prueba aprobada `4242 4242 4242 4242`; rechazada `4000 0000 0000 0002`.
+- Una base que ya tenía las tablas anteriores a las migraciones: marca la migración base como aplicada
+  antes de desplegar con `npx prisma migrate resolve --applied 0_init`.
+
+### Importar las cuentas del front (JSON)
+
+```bash
+npm run importar:json -- ../mati-landing/data/usuarios.json
+```
+
+Copia usuarios (mismo `id`, hash scrypt conservado; se re-cifra con bcrypt en el primer login) y pedidos
+antiguos (`pagado` pasa a CONFIRMADO; `rechazado` y `cancelado` pasan a CANCELADO). Es idempotente y no descuenta stock.
+
+### Despliegue
+
+El `Dockerfile` ejecuta `prisma migrate deploy` al arrancar. El seed se corre a mano una vez.
+
 ## Compile and run the project
 
 ```bash

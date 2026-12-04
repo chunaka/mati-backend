@@ -9,43 +9,43 @@ Estado: **APROBADO (2026-12-01)**.
 - **Agente Verificador:** fase V.
 
 ## Backend
-- [ ] **B1 Esquema y migración** (RF-1.2, RF-2.1, RNF-2)
+- [x] **B1 Esquema y migración** (RF-1.2, RF-2.1, RNF-2)
   - Enums `Rol` y `EstadoPedido`. Modelos `Producto`, `Pedido`, `ItemPedido`, `HistorialPedido` y `Notificacion`. Renombrar `rol` a `perfilDemo`.
   - Migración `pedidos` y seed con upsert (productos desde `contenido.js`, admin y demos).
   - *Verifica:* `prisma migrate dev` y el seed corren sin error.
-- [ ] **B2 Auth con roles** (RF-1, RNF-5)
+- [x] **B2 Auth con roles** (RF-1, RNF-5)
   - `JwtGuard`, `RolesGuard`, `@Roles` y `@UsuarioActual`. El JWT incluye `rol`. `JWT_SECRET` es obligatorio. `/auth/perfil` usa el guard. Login demo para el admin.
   - *Verifica:* tests del guard (401 sin token, 403 para CLIENTE en ruta ADMIN).
-- [ ] **B3 Productos y DTOs** (RF-2, RF-3.2, RNF-3)
+- [x] **B3 Productos y DTOs** (RF-2, RF-3.2, RNF-3)
   - `GET /productos`. `ValidationPipe` global. DTOs del pedido.
   - *Verifica:* un DTO inválido responde 400 con mensajes en español.
-- [ ] **B4 Pedidos** (RF-3, RF-4, RF-5.3)
+- [x] **B4 Pedidos** (RF-3, RF-4, RF-5.3)
   - `estados.ts`, `pago-simulado.ts` y `PedidosService.crear/transicionar` con `$transaction`. Endpoints de cliente y de admin.
   - *Verifica:* tests de la máquina de estados (todas las transiciones válidas e inválidas), de stock insuficiente (409 sin cambios), del pago rechazado (CANCELADO y stock devuelto) y de los totales calculados en el servidor.
-- [ ] **B5 Notificaciones** (RF-6)
+- [x] **B5 Notificaciones** (RF-6)
   - Módulo y endpoints. Creación dentro de las transacciones. Correo con nodemailer si existe `SMTP_HOST`; si no, se registra en el log.
   - *Verifica:* un test comprueba que el cambio de estado crea la notificación del dueño.
-- [ ] **B7 Importar cuentas del JSON** (RF-9)
+- [x] **B7 Importar cuentas del JSON** (RF-9)
   - Script `importar:json` y login con hash scrypt legado que se vuelve a cifrar con bcrypt.
   - *Verifica:* un test de login con hash scrypt; el script se corre dos veces sin duplicar datos.
-- [ ] **B6 Despliegue**
+- [x] **B6 Despliegue**
   - Dockerfile con `migrate deploy`. README con las variables nuevas.
 
 ## Frontend
-- [ ] **F1 Sesión contra el backend** (RF-1.1)
+- [x] **F1 Sesión contra el backend** (RF-1.1)
   - `lib/api.js`, `lib/sesion.js` y las acciones de registro, ingreso y demo. Quitar usuarios y pedidos del JSON. Las plantas siguen funcionando.
   - *Verifica:* registro, login, demo y logout funcionan; `/plantas` carga.
-- [ ] **F2 Tienda y checkout** (RF-2.2, RF-3)
+- [x] **F2 Tienda y checkout** (RF-2.2, RF-3)
   - Catálogo desde la API. El checkout añade correo, documento y departamento. La acción `pagar` llama al backend y muestra los errores 400/409.
   - *Verifica:* `node --test` pasa. Una compra queda en PostgreSQL.
-- [ ] **F3 Seguimiento y notificaciones** (RF-5, RF-6.3)
+- [x] **F3 Seguimiento y notificaciones** (RF-5, RF-6.3)
   - Línea de tiempo real, botones de Cancelar y Confirmar recepción. Página `/notificaciones` y campana en `NavApp`.
-- [ ] **F4 Panel admin** (RF-7)
+- [x] **F4 Panel admin** (RF-7)
   - Bandeja con filtro y contadores. Detalle con transiciones y el formulario de despacho (transportadora y guía).
 
 ## Documentación y verificación
-- [ ] **D1** `docs/workflow-operativo.md` (RF-8): diagrama de estados, quién hace qué, SLA, cancelaciones y rechazos.
-- [ ] **V Verificación end-to-end** (RNF-6). Se recorre el guion de demo en el navegador (Playwright):
+- [x] **D1** `docs/workflow-operativo.md` (RF-8): diagrama de estados, quién hace qué, SLA, cancelaciones y rechazos.
+- [x] **V Verificación end-to-end** (RNF-6). Se recorre el guion de demo en el navegador (Playwright):
   1. el cliente compra con una tarjeta válida y el pedido queda CONFIRMADO;
   2. el admin lo despacha con guía y queda EN_DESPACHO;
   3. el cliente ve la notificación y confirma la recepción, y queda ENTREGADO;

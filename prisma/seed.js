@@ -3,23 +3,49 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('🌱 Starting seed in PostgreSQL mati_db...');
+// Catálogo de la preventa (portado de mati-landing/lib/contenido.js).
+// stock = cupo de preventa; null = ilimitado. Precios en COP enteros.
+const productos = [
+  { id: 'mati-premium', nombre: 'Mati Premium', precio: 180000, precioPreventa: 159000, stock: 50 },
+  { id: 'mati-estandar', nombre: 'Mati Estándar', precio: 139000, precioPreventa: 119000, stock: 50 },
+  { id: 'mati-sensor', nombre: 'Mati Sensor', precio: 99000, precioPreventa: 85000, stock: 30 },
+  { id: 'sonda-ph', nombre: 'Repuesto sonda de pH', precio: 35000, precioPreventa: null, stock: null }
+];
 
-  // Limpiar datos existentes de forma segura
-  await prisma.alerta.deleteMany();
-  await prisma.medicion.deleteMany();
-  await prisma.matera.deleteMany();
-  await prisma.usuario.deleteMany();
+// Contraseña del administrador demo (documentada en el README).
+const ADMIN = { id: 'admin', nombre: 'Operación Mati', correo: 'admin@mati.co', contrasena: 'admin1234' };
+
+async function main() {
+  console.log('Sembrando datos en PostgreSQL (idempotente, no borra nada)...');
+
+  // Productos: el upsert NO toca el stock de los que ya existen.
+  for (const p of productos) {
+    const { stock, ...datos } = p;
+    await prisma.producto.upsert({ where: { id: p.id }, update: datos, create: { ...datos, stock } });
+  }
+  console.log(`  ok ${productos.length} productos`);
 
   const salt = await bcrypt.genSalt(10);
+
+  await prisma.usuario.upsert({
+    where: { correo: ADMIN.correo },
+    update: { rol: 'ADMIN' },
+    create: {
+      id: ADMIN.id,
+      nombre: ADMIN.nombre,
+      correo: ADMIN.correo,
+      contrasenaHash: await bcrypt.hash(ADMIN.contrasena, salt),
+      rol: 'ADMIN'
+    }
+  });
+  console.log(`  ok administrador ${ADMIN.correo}`);
 
   const cuentas = [
     {
       nombre: 'Carlos Méndez',
       correo: 'viajero@mati.cerebria.co',
       contrasena: 'viajero123',
-      rol: 'Profesional Urbano / Viajero',
+      perfilDemo: 'Profesional Urbano / Viajero',
       tipoDemo: 'viajero',
       matera: {
         nombre: 'Lulú',
@@ -45,7 +71,7 @@ async function main() {
       nombre: 'Familia Gómez',
       correo: 'familia@mati.cerebria.co',
       contrasena: 'familia123',
-      rol: 'Familia con Niños',
+      perfilDemo: 'Familia con Niños',
       tipoDemo: 'familia',
       matera: {
         nombre: 'Panchito',
@@ -63,7 +89,7 @@ async function main() {
       nombre: 'Valentina Rivas',
       correo: 'botanica@mati.cerebria.co',
       contrasena: 'botanica123',
-      rol: 'Plant Lover / Coleccionista',
+      perfilDemo: 'Plant Lover / Coleccionista',
       tipoDemo: 'botanica',
       matera: {
         nombre: 'Aura',
@@ -89,7 +115,7 @@ async function main() {
       nombre: 'Café Macondo',
       correo: 'negocio@mati.cerebria.co',
       contrasena: 'negocio123',
-      rol: 'Oficina / Café Local',
+      perfilDemo: 'Oficina / Café Local',
       tipoDemo: 'negocio',
       matera: {
         nombre: 'Verde',
@@ -107,7 +133,7 @@ async function main() {
       nombre: 'Visitante General',
       correo: 'demo@mati.cerebria.co',
       contrasena: 'demo1234',
-      rol: 'Visitante Demo',
+      perfilDemo: 'Visitante Demo',
       tipoDemo: 'visitante',
       matera: {
         nombre: 'Lulú',
@@ -124,17 +150,27 @@ async function main() {
   ];
 
   for (const c of cuentas) {
-    const contrasenaHash = await bcrypt.hash(c.contrasena, salt);
-    const usuario = await prisma.usuario.create({
-      data: {
+    // Mismos ids que usaba el front ('demo' y 'demo-<tipo>') para que las plantas sigan asociadas.
+    const id = c.tipoDemo === 'visitante' ? 'demo' : `demo-${c.tipoDemo}`;
+    const usuario = await prisma.usuario.upsert({
+      where: { correo: c.correo },
+      update: { nombre: c.nombre, perfilDemo: c.perfilDemo, esDemo: true, tipoDemo: c.tipoDemo },
+      create: {
+        id,
         nombre: c.nombre,
         correo: c.correo,
-        contrasenaHash,
-        rol: c.rol,
+        contrasenaHash: await bcrypt.hash(c.contrasena, salt),
+        perfilDemo: c.perfilDemo,
         esDemo: true,
         tipoDemo: c.tipoDemo
       }
     });
+
+    // La matera demo y sus mediciones se crean solo la primera vez.
+    if (await prisma.matera.findUnique({ where: { codigo: c.matera.codigo } })) {
+      console.log(`  ok usuario [${c.nombre}] (${c.correo}), su matera ya existía`);
+      continue;
+    }
 
     const mat = await prisma.matera.create({
       data: {
@@ -189,7 +225,7 @@ async function main() {
     console.log(`  ✓ Creado usuario [${c.nombre}] (${c.correo}) con matera [${c.matera.nombre}]`);
   }
 
-  console.log('✅ Seed completado con éxito en PostgreSQL mati_db!');
+  console.log('Seed completado.');
 }
 
 main()
